@@ -25,12 +25,15 @@ body{font-size:clamp(14px,min(1.33vw,2.27vh),21px)}h1{font-size:2.65em}header,fo
 @media(max-width:850px){#film .clip{grid-template-columns:1fr;gap:1em}.clip .seek{display:grid;grid-template-columns:1fr 1fr}.clip .seek button{gap:.35em;font-size:.8em}.caption a{display:inline-block;margin-right:1em}}
 header{background:#162338;color:#eef4ff;box-shadow:0 0 0 100vmax #162338;clip-path:inset(0 -100vmax);border:none;padding:17px 0}header .brand{font:700 30px/1 "Segoe UI",sans-serif;letter-spacing:-.78px;color:#eef4ff}header a:hover{color:#aaceff}header nav{gap:2.4em}body{overflow-x:clip}.chart svg{min-width:0}.chart{overflow:hidden;margin-top:1.3em}.routes{display:none}details{padding:.85em 1.1em;border:1px solid #d4dfee;border-radius:12px;background:white;font-size:.91em}summary{cursor:pointer;font-weight:600;color:#254a85}li{margin:.6em 0;color:#405472}
 @media(max-width:850px){.chart{display:none}.routes{display:grid;gap:16px;margin:1em 0}.routes div{display:grid;gap:10px;padding:16px;background:white;border:1px solid #c9d7ed;border-radius:14px}.routes .adopt{border:2px dashed #47a184}.routes .review{border:2px dashed #dd9138}.routes span{color:#234d89;background:#eef5ff;border-radius:8px;padding:10px}.routes .add{background:#e2f8ef;color:#096348}.routes .extend{background:#fff3e1;color:#904908}header .brand{font-size:26px}header nav{gap:.8em}}
-@media(max-width:1000px){.hero h1 em{display:block}}@media(max-width:600px){.hero h1{font-size:clamp(20px,6.8vw,32px);line-height:1.4}}
+.hero h1{display:flex;gap:.32em;font-size:clamp(30px,4vw,58px);letter-spacing:-.015em;margin:.24em 0 0;line-height:1.22}
+.hero .tagline{margin-top:clamp(10px,1vw,16px);color:#2855cc;font-size:clamp(18px,1.7vw,25px);font-weight:600;line-height:1.5;letter-spacing:.045em}
+@media(max-width:600px){.hero h1{font-size:clamp(28px,9vw,40px)}}
 </style><body><div id="app">
 <header><a class="brand" href="#app">Routa</a><nav aria-label="頁內導覽"><a href="#flow">完整流程</a><a href="#compare">操作改善</a><a href="#film">模擬操作</a></nav><a href="https://github.com/sheena880426/Routa" target="_blank" rel="noopener">GitHub ↗</a></header>
 <main>
 <div class="hero row"><div><small>V2.2.1　 /　系統整合</small>
-<h1>智慧分析　彈性分流 <em>讓每份文件都有合適的去處</em></h1>
+<h1><span>智慧分析</span> <span>彈性分流</span></h1>
+<p class="tagline">讓每份文件都有合適的去處</p>
 </div>
 <a class="action" href="#film">▶　看兩段操作 · 50 秒</a></div>
 <section id="flow"><div class="row"><h2>01　從選檔到復原或歸檔</h2><div class="legend"><span>沿用組員功能</span><span>整合新增</span><span>原功能擴充</span><button id="fit">全圖模式</button></div></div>
