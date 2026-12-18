@@ -1,0 +1,50 @@
+import {chromium} from '../apps/web/node_modules/playwright/index.mjs';
+import {start} from '../apps/web/scripts/local.mjs';
+import assert from 'node:assert/strict';
+const server=await start({demo:true,port:0});
+const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||undefined});
+try{
+ const p=await browser.newPage();
+ p.on('dialog',d=>d.accept());
+ p.setDefaultTimeout(4500);
+ await p.goto(server.url);
+ const head=p.locator('#select-all'),all=p.locator('#select-results');
+ const selected=()=>p.locator('#file-rows td:first-child input:checked').count();
+ const first=()=>p.locator('#file-rows td:first-child input').first().click();
+ async function check(group){
+   const init=await head.isEnabled(),toolbar=await all.isEnabled();
+   console.log(group,'empty',init,toolbar);
+   await first();
+   console.log(group,'one',await head.isEnabled(),await all.isEnabled(),await head.evaluate(e=>e.indeterminate));
+   assert.ok(init&&toolbar&&await head.isEnabled()&&await all.isEnabled());
+   assert.ok(await head.evaluate(e=>e.indeterminate));
+   await head.click();assert.equal(await selected(),4);
+   await head.click();assert.equal(await selected(),0);
+   await head.click();assert.equal(await selected(),4);
+   await head.click();await first();await all.click();assert.equal(await selected(),4);
+   console.log('PASS',group,'0→4, 1→4, 4→0, toolbar');
+ }
+ await p.evaluate(async()=>{addFiles([1,2,3,4].map(i=>new File(['一般會議'],i+'會議.txt')));await readingQueue});
+ await check('普通');
+ await p.click('#analyze');await p.waitForFunction(()=>!sending);
+ assert.equal(await p.locator('.adopt-ai').count(),4);
+ await check('待送審');
+ assert.equal(server.mock.pending.size,0);
+ await head.click();
+ await p.evaluate(async()=>{addFiles([new File(['一般'],'新增.txt')]);await readingQueue});
+ await first();await head.click();
+ assert.deepEqual(await p.evaluate(()=>[chosen().length,records.filter(r=>r.file.aiChecked).length]),[0,4]);
+ await head.click();await p.getByLabel('選取 新增.txt',{exact:true}).check();await all.click();
+ assert.deepEqual(await p.evaluate(()=>[chosen().length,records.filter(r=>r.file.aiChecked).length]),[1,0]);
+ console.log('PASS 混合清單不跨類選取');
+ await p.click('#reset-selection');
+ await p.evaluate(async()=>{addFiles(Array.from({length:8},(_,i)=>new File(['會議'],'新增'+i+'.txt')));await readingQueue});
+ await all.click();await p.click('#analyze');await p.waitForFunction(()=>!sending);
+ await head.click();assert.equal(await selected(),10);
+ assert.equal(await p.evaluate(()=>records.filter(r=>r.file.aiChecked).length),10);
+ await all.click();assert.equal(await p.evaluate(()=>records.filter(r=>r.file.aiChecked).length),13);
+ await p.fill('#find','新增');await all.click();
+ assert.equal(await p.evaluate(()=>records.filter(r=>r.file.aiChecked).length),9);
+ assert.equal(server.mock.pending.size,0);
+ console.log('PASS 本頁 10、跨頁 13、篩選 9，無送審');
+}finally{await browser.close();server.server.close()}

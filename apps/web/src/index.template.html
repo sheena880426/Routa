@@ -1,0 +1,972 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; media-src blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src blob:; base-uri 'none'; form-action 'none'">
+  <title>本機檔案內容分類</title>
+  <style>__STYLE__</style>
+</head>
+<body>
+<header><h1>Routa</h1><span>智慧文件分類</span><span class="privacy">本機處理・檔案不上傳</span><button id="help"><i data-icon="info"></i>使用說明</button></header>
+<main>
+<aside>
+<section class="panel">
+<div class="heading"><i data-icon="folder"></i>檔案來源<button class="link" id="fold" aria-expanded="true" aria-label="收合檔案來源">⌃</button></div>
+<div id="source">
+<div id="drop-zone"><div class="folder-art"><em></em></div>拖曳檔案至此</div>
+<div class="pair"><button class="primary" id="pick-folder">選擇資料夾</button><button id="pick-files" title="單選檔案僅供預覽，無法搬移">選擇檔案</button></div>
+<input id="file-input" type="file" multiple hidden>
+</div></section>
+<section class="panel"><div class="heading"><i data-icon="sliders"></i>分類規則<button class="link" id="manage">管理規則</button></div>
+<div id="short-rules"></div><button id="new-rule">＋ 新增規則</button><button class="link" id="more-rules">顯示更多規則 ﹀</button>
+</section>
+</aside>
+<section class="results">__CONTROLS__</section>
+<dialog id="manual-dialog"><form id="manual-form"><h2>手動分類</h2>
+<p id="manual-file"></p><label>選擇既有分類或輸入新名稱
+<input id="manual-name" list="categories" required maxlength="120" autocomplete="off"></label><datalist id="categories"></datalist>
+<label id="standard-field">送分析時的標準分類<select id="manual-standard"><option value="">依分類名稱自動對應</option></select><small id="manual-policy"></small></label>
+<label><input type="checkbox" id="learn"> 同時建立檔名規則</label>
+<div id="learn-fields" hidden><input id="learn-key" placeholder="輸入可重複使用的關鍵字" maxlength="100"><button type="button" id="learn-test">試跑</button>
+<p class="muted">關鍵字會存在此瀏覽器，請勿輸入個資。新規則也會重新檢查清單內其他檔案。</p></div>
+<p id="manual-error" role="alert" class="error"></p><button type="button" class="close">取消</button><button class="primary">套用分類</button></form></dialog>
+<dialog id="guide"><button class="close">關閉</button>    <section class="card guide" aria-labelledby="guide-title">
+      <h2 id="guide-title">第一次使用？三步驟快速上手</h2>
+      <ol class="guide-steps">
+        <li class="guide-step"><span class="guide-number" aria-hidden="true">1</span><div><strong>選擇來源</strong><span>選資料夾可在確認後搬移；選檔或拖曳只會預覽與匯出。</span></div></li>
+        <li class="guide-step"><span class="guide-number" aria-hidden="true">2</span><div><strong>檢查分類</strong><span>查看命中規則、分類結果與每個檔案的預計目的地。</span></div></li>
+        <li class="guide-step"><span class="guide-number" aria-hidden="true">3</span><div><strong>確認後移動</strong><span>同名項目會跳過；可在本頁復原，重新載入後不保留紀錄。</span></div></li>
+      </ol>
+    </section>
+        <p class="muted">Word（DOCX）、Excel（XLSX／XLS）、文字型 PDF、TXT、MD、CSV、TSV<br>圖片 OCR（繁中與英文）支援 PNG、JPG、WebP、BMP。<br>程式碼、JSON、XML、YAML、LOG、SRT、VTT 支援文字讀取。MP4、MOV、MP3、WAV 僅讀取基本資訊。<br>程式碼、新增文字格式、Word、Excel 和圖片每檔上限 10 MiB。依序讀取，完成一份就顯示一份。</p>
+
+<p>每頁預設 10 份，表頭勾選本頁。「全選篩選結果」涵蓋所有符合條件的頁面。換頁保留勾選，切換分頁或篩選會清除勾選。確認搬移會處理全部已同意的可搬移檔案。</p>
+<p>點「中風險」或「高風險」逐份核對。高風險需再次確認，無法讀取、加密鎖定、分類衝突或進入 AI 流程的檔案不可直接解除。未出現警示仍可能有漏判。</p>
+<!-- analyze-help -->
+<p>檔名解碼後用於顯示、分類和風險檢查。可用原名或顯示名稱搜尋。搬移、復原與 CSV 保留原檔名。點檔名可看內文，點分類可看依據。手動分類預設只套用單份文件，可另勾選建立規則。</p></dialog>
+<dialog id="trial"><button class="close">關閉</button><h2>規則試跑</h2><p id="trial-report"></p><p class="muted">顯示套用後整份清單的預估分類，略過未讀取、已搬移與鎖定項目。複核限制維持不變，不儲存、不搬移。</p><strong id="trial-heading"></strong><ol id="trial-list"></ol></dialog>
+<dialog id="manager"><button class="close">關閉</button>    <section class="card rules" id="rule-panel" aria-labelledby="rules-title">
+      <h2 id="rules-title">管理分類規則</h2>
+      <p class="muted" id="rule-help">選擇群組可批次加入範本，或在下方自訂。請填檔名或內文關鍵字，兩項都填時須同時符合。同時符合不同分類時，會標為待確認。</p>
+      <div class="template-panel">
+        <h3 style="margin: 0 0 .55rem; font-size: 1rem">企業範本</h3>
+        <div class="template-controls">
+          <div>
+            <label for="template-group">範本群組（170 筆）</label>
+            <div class="template-choice">
+              <select id="template-group">
+                <option value="">請選擇</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label for="rule-template">快速單選</label>
+            <div class="template-choice">
+              <select id="rule-template" aria-describedby="template-preview" disabled>
+                <option value="">請先選群組</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label for="template-mode">比對方式</label>
+            <div class="template-choice">
+              <select id="template-mode" aria-describedby="template-preview" disabled>
+                <option value="either">檔名或內文</option>
+                <option value="name">只比對檔名</option>
+                <option value="content">只比對內文</option>
+              </select>
+            </div>
+          </div>
+          <label>內文門檻<select id="template-min" aria-label="內文命中門檻"><option value="1">任一詞</option><option value="2" selected>至少 2 詞</option><option value="3">至少 3 詞</option><option value="all">全部符合</option></select></label>
+        </div>
+        <div id="bulk" hidden>
+        <div class="pack-line"><button id="all-templates" class="link">全部勾選</button><button id="none-templates" class="link">取消勾選</button></div>
+        <div id="checks"></div>
+        <p class="muted" id="shared-note" hidden></p>
+        <p class="muted" id="template-preview" role="status" hidden></p>
+        <div class="pack-line"><button id="test-template">規則試跑</button><button class="primary" id="add-template" disabled>加入所選規則</button><span id="added" role="status"></span></div></div>
+      </div>
+      <details class="pack"><summary>我的範本</summary>
+        <p class="muted">把目前所有已啟用的規則存成一組，僅保存在這個瀏覽器。套用時合併並略過重複規則。</p>
+        <div class="pack-line"><input id="pack-name" placeholder="組合名稱" maxlength="50"><button id="pack-save">儲存目前規則</button></div>
+        <div class="pack-line"><select id="pack-menu" aria-label="我的範本"></select><button id="pack-test">試跑</button><button id="pack-use">加入組合</button><button id="pack-delete">刪除組合</button></div><p class="muted" id="pack-info"></p>
+      </details>
+      <h3>自訂規則</h3>
+      <form class="rule-form" id="rule-form" aria-describedby="rule-help">
+        <label>檔名包含任一詞
+          <input id="rule-keyword" type="text" placeholder="例如：發票，invoice" aria-describedby="name-help">
+          <span class="muted" id="name-help">用逗號分隔，符合任一詞即可。</span>
+        </label>
+        <label>分類名稱（必填）
+          <input id="rule-category" type="text" placeholder="例如：財務憑證" required>
+        </label>
+        <label>內文包含
+          <input id="rule-content" type="text" placeholder="例如：統一發票，買受人" aria-describedby="content-help">
+          <span class="muted" id="content-help">多個詞用逗號分隔。詞數不足門檻時，需全部符合。</span>
+        </label>
+        <label>內文門檻<select id="min-terms" aria-label="內文命中門檻"><option value="1">任一詞</option><option value="2" selected>至少 2 詞</option><option value="3">至少 3 詞</option><option value="all">全部符合</option></select></label><p class="muted content-field" hidden id="old-format"></p>
+        <div class="form-actions">
+          <button type="button" id="test-rule">規則試跑</button><button class="primary" type="submit" id="save-rule">新增規則</button>
+          <button class="secondary" type="button" id="cancel-edit" hidden>取消編輯</button>
+          <p class="error" id="rule-error" role="alert" hidden></p>
+        </div>
+      </form>
+      <ol class="rule-list" id="rule-list" hidden></ol>
+      <button class="secondary rule-toggle" type="button" id="toggle-rules" aria-controls="rule-list" aria-expanded="false" hidden>顯示其餘規則</button>
+      <p class="muted">規則套用後只提供分類建議。可在「分類結果」整組處理或個別勾選。</p>
+      <p class="muted" id="storage-status" role="status" hidden></p>
+    </section>
+
+</dialog>
+    <p class="announcer" id="notice" role="status"></p>
+    <dialog id="confirm-move" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+      <h2 id="confirm-title">移動已分類的檔案？</h2>
+      <p id="confirm-text"></p><ul id="move-list"></ul>
+      <div class="result-actions">
+        <button class="secondary" type="button" id="cancel-move" autofocus>取消</button>
+        <button class="primary" type="button" id="start-move">移動檔案</button>
+      </div>
+    </dialog>
+  </main>
+
+  <dialog id="extract-dialog" aria-labelledby="extract-name"><h2 id="extract-name"></h2><p class="muted"></p><pre></pre><button type="button" class="primary">關閉</button></dialog>
+  <script id="reader-assets" type="application/json">__EMBEDDED_READERS__</script>
+  <script id="offline-pdf" type="application/json">__OFFLINE_PDF__</script>
+  <script id="rule-template-data" type="application/json">__RULE_TEMPLATES__</script>
+  <script>
+    'use strict';
+
+    const keywordRules = [
+      { category: '合約', words: /合約|契約|(?<![a-z])(?:contracts?|agreements?)(?![a-z])/iu },
+      { category: '發票', words: /發票|(?<![a-z])invoices?(?![a-z])/iu },
+      { category: '會議紀錄', words: /會議[紀記][錄録]|(?<![a-z])(?:minutes|meeting[\s_.-]*notes)(?![a-z])/iu }
+    ];
+    const formatRules = new Map([
+      ['文件', ['pdf', 'doc', 'docx', 'odt', 'rtf', 'txt', 'md', 'pages']],
+      ['試算表', ['xls', 'xlsx', 'xlsm', 'ods', 'csv', 'tsv', 'numbers']],
+      ['圖片', ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'heic', 'heif', 'bmp', 'tif', 'tiff', 'avif']],
+      ['簡報', ['ppt', 'pptx', 'odp', 'key']],
+      ['影音', ['mp3', 'wav', 'm4a', 'flac', 'ogg', 'mp4', 'm4v', 'mov', 'webm', 'avi', 'mkv']],
+      ['程式碼', ['js','gs','py','css','html']],
+      ['資料檔', ['json','xml','yaml','yml']],
+      ['日誌', ['log']],['字幕', ['srt','vtt']],
+      ['壓縮檔', ['zip', '7z', 'rar', 'gz', 'tar', 'bz2', 'xz']]
+    ]);
+    const categoryByExtension = new Map();
+    for (const [category, extensions] of formatRules) {
+      for (const extension of extensions) categoryByExtension.set(extension, category);
+    }
+    const pending = '待確認';
+    const storageKey = 'file-sorter-rules-v1';
+    const presetKey = storageKey + '-common-rules-added';
+    const previousDefaults = [
+      { category: '發票', nameTerms: ['發票', 'invoice'] },
+      { category: '報價單', nameTerms: ['報價單', 'quotation'] },
+      { category: '採購單', nameTerms: ['採購單', '訂購單', 'purchase order'] },
+      { category: '合約', nameTerms: ['合約', '契約', 'contract', 'agreement'] },
+      { category: '會議紀錄', nameTerms: ['會議紀錄', '會議記錄', 'meeting notes', 'meeting_notes'] }
+    ].map(rule => ({ nameTerms: [], extensions: [], contentTerms: [], ...rule }));
+    const templateGroups = JSON.parse(document.querySelector('#rule-template-data').textContent);
+    __STANDARDS__
+    const starterRules=templateGroups['通用']['一般常用'].slice(0,5).map(([category,nameTerms])=>({category,nameTerms,contentTerms:[],extensions:[]}));
+    const importedFiles = [];
+    const newText=new Set('json gs js py css html xml yaml yml log srt vtt'.split(' '));
+    const textExtensions = new Set(['txt', 'md', 'csv', 'tsv',...newText]);
+    const readStatus = {
+      reading: '讀取中',
+      ready: '已讀取',
+      empty: '無可擷取文字',
+      locked: 'PDF 需要密碼',
+      error: '讀取失敗',
+      unsupported: '未支援內文讀取'
+    };
+    let pdfReader;
+    let readingQueue = Promise.resolve();
+    let remainingFiles = 0;
+    let sourceFolder;
+    const createdFolders=new Map();
+    let pickingFolder = false;
+    let movingFiles = false;
+    let showingAllRules = false;
+    let records = [];
+    let editingIndex = null;
+    const dropZone = document.querySelector('#drop-zone');
+    const input = document.querySelector('#file-input');
+    const rows = document.querySelector('#file-rows');
+    const exportButton = document.querySelector('#export');
+    const pickFolder = document.querySelector('#pick-folder');
+    const pickFiles = document.querySelector('#pick-files');
+    const directoryStatus = document.querySelector('#directory-status');
+    const moveButton = document.querySelector('#move-files');
+    const undoButton = document.querySelector('#undo-moves');
+    const toggleRules = document.querySelector('#toggle-rules');
+    const moveDialog = document.querySelector('#confirm-move');
+    const confirmText = document.querySelector('#confirm-text');
+    const notice = document.querySelector('#notice');
+    const ruleForm = document.querySelector('#rule-form');
+    const ruleKeyword = document.querySelector('#rule-keyword');
+    const legacyNotice=document.querySelector('#old-format');
+    const ruleCategory = document.querySelector('#rule-category');
+    const ruleContent = document.querySelector('#rule-content');
+    const saveRule = document.querySelector('#save-rule');
+    const cancelEdit = document.querySelector('#cancel-edit');
+    const ruleError = document.querySelector('#rule-error');
+    const ruleList = document.querySelector('#rule-list');
+    const storageStatus = document.querySelector('#storage-status');
+    const templateGroup = document.querySelector('#template-group');
+    const templateSelect = document.querySelector('#rule-template');
+    const templateMode = document.querySelector('#template-mode');
+    const templatePreview = document.querySelector('#template-preview');
+    const addTemplate = document.querySelector('#add-template');
+    const templateCatalog = new Map(Object.values(templateGroups).flatMap(group => Object.entries(group)));
+    const customRules = loadRules();
+    let dragDepth = 0;
+
+    function loadRules() {
+      let rules = [];
+      try {
+        const saved = JSON.parse(localStorage.getItem(storageKey));
+        rules = Array.isArray(saved) ? saved.map(({ keyword, nameTerms, ...rule }) => ({
+          ...rule, nameTerms: nameTerms ?? (keyword ? [keyword] : [])
+        })) : [];
+        // B3 had no preset IDs. Match exact defaults once and retain the original list for recovery.
+        const migrationKey=storageKey+'-b4';
+        if (!localStorage.getItem(migrationKey)) {
+          if (localStorage.getItem(presetKey)) {
+            const before=rules.slice();
+            for (const [cat,names,terms] of [['發票',[],['統一發票','買受人']],['收據',['收據','receipt'],[]]]) {
+              const index=rules.findIndex(r=>r.category===cat&&!r.extensions?.length&&
+                JSON.stringify(r.nameTerms)===JSON.stringify(names)&&JSON.stringify(r.contentTerms||[])===JSON.stringify(terms));
+              if(index!==-1)rules.splice(index,1);
+            }
+            if(before.length!==rules.length){
+              localStorage.setItem(storageKey+'-before-b4',JSON.stringify(before));
+              localStorage.setItem(storageKey,JSON.stringify(rules));
+            }
+          }
+          localStorage.setItem(migrationKey,'1');
+        }
+        if (localStorage.getItem(presetKey)) {
+          if(!localStorage.getItem(storageKey+'-codes')){
+            rules=rules.map(r=>{
+              const i=previousDefaults.findIndex(x=>x.category===r.category&&!r.extensions?.length&&!r.contentTerms?.length&&JSON.stringify(r.nameTerms)===JSON.stringify(x.nameTerms));
+              return i<0?r:starterRules[i];
+            });
+            localStorage.setItem(storageKey,JSON.stringify(rules));
+            localStorage.setItem(storageKey+'-codes','1');
+          }
+          return rules;
+        }
+
+        // Keep existing rules first, including any custom rules for a preset category.
+        const existingCategories = new Set(rules.map(rule => rule.category));
+        rules.push(...starterRules.filter(rule => !existingCategories.has(rule.category)));
+        localStorage.setItem(storageKey, JSON.stringify(rules));
+        localStorage.setItem(presetKey, '1');localStorage.setItem(storageKey+'-codes','1');
+      } catch {
+        showStorageError();
+        if (!rules.length) return [...starterRules];
+      }
+      return rules;
+    }
+
+    function showStorageError() {
+      storageStatus.hidden = false;
+      storageStatus.textContent = '瀏覽器無法存取已儲存的規則。本次設定可使用，重新開啟時可能需要重設。';
+    }
+
+    function describeRule(nameTerms, extensions, contentTerms, limit) {
+      const conditions = [];
+      if (nameTerms.length) conditions.push('檔名含 ' + nameTerms.map(term => '「' + term + '」').join(' 或 '));
+      if (extensions.length) conditions.push('副檔名是 ' + extensions.map(ext => '.' + ext).join('、'));
+      if (contentTerms.length) conditions.push('內文至少符合 '+minimum({contentTerms,minimum:limit})+' 詞 · ' + contentTerms.map(term => '「' + term + '」').join('、'));
+      return conditions.join(' 且 ');
+    }
+
+    function fileNameParts(name) {
+      const lastDot = name.lastIndexOf('.');
+      const hasExtension = lastDot > 0 && lastDot < name.length - 1;
+      const extension = hasExtension ? name.slice(lastDot + 1).toLowerCase() : '';
+      const stem = hasExtension ? name.slice(0, lastDot) : name;
+      return { extension, stem };
+    }
+
+    function normalizeContent(text) {
+      return text.normalize('NFKC').toLowerCase().replace(/\u00ad/gu, '')
+        .replace(/\s+/gu, ' ').replace(/(?<=\p{Script=Han}) +(?=\p{Script=Han})/gu, '').trim();
+    }
+
+    __EXTRACTORS__
+
+    function classify({ name, content, status }, active=customRules) {
+      const { extension, stem } = fileNameParts(displayName(name));
+      if (status === 'reading') return { extension, category: '', reason: '' };
+
+      const lowerStem = stem.toLowerCase();
+      const candidates=ruleHits(lowerStem,content,status,extension,active);
+      const matches = keywordRules.flatMap(rule => {
+        const fromName=stem.match(rule.words);
+        const match = fromName || ((extraFormats.has(extension)||newText.has(extension)) && status==='ready' && content.match(rule.words));
+        return match ? [{ names:fromName?[match[0]]:[], category: rule.category, word: match[0], fromName:!!fromName }] : [];
+      });
+
+      const resolved=resolveTitles([...candidates,...matches],lowerStem);
+      const hits=candidates.filter(r=>resolved.includes(r));
+      const labels=[...new Set(resolved.map(r=>r.category))];
+      if (labels.length > 1) return { extension, category:pending, conflict:true, reason:'分類衝突：' + labels.join('、') };
+      const custom = hits.find(x => x.nameTerms.length || x.contentTerms?.length) || hits[0];
+      if (custom) {
+        const contentTerms = custom.contentTerms ?? [];
+        return {
+          extension,
+          category: custom.category,
+          reason: describeRule(custom.nameTerms,custom.extensions,custom.matched,custom.minimum),
+          summary:[...custom.names,...custom.matched].filter(Boolean).join('、'),
+          ruleSource: custom.nameTerms.length || contentTerms.length ? 'custom' : 'extension'
+        };
+      }
+      if (matches.length === 1) {
+        const [{ category, word, fromName }] = matches;
+        return { extension, category, reason: (fromName?'檔名含「':'內文含「') + word + '」', ruleSource: 'builtin' };
+      }
+
+      const legacy=active.find(r=>!r.nameTerms.length&&!r.contentTerms?.length&&r.extensions.includes(extension));
+      return {extension,category:pending,unmatched:true,reason:'未命中檔名或內文規則',formatHint:legacy?.category};
+    }
+
+    const protectedFile = file => false; /* policy */
+    __PROGRESS__
+    /* secure-logic */
+    __BATCH__
+    __WORKSPACE__
+    function updateRow(file){
+      const index=importedFiles.indexOf(file);
+      if(index<0)return;
+      records[index]=resultFor(file);
+      paintTable(file);
+    }
+    function renderResults(){
+      records=importedFiles.map(resultFor);
+      paintTable();
+      const busy = movingFiles || pickingFolder /* secure-busy */;
+      exportButton.disabled = records.length === 0 || remainingFiles > 0 || busy;
+      pickFolder.disabled = typeof window.showDirectoryPicker !== 'function' || remainingFiles > 0 || busy || records.some(({ file }) => !protectedFile(file) && file.moveResult?.moved);
+      pickFiles.disabled = busy;
+
+
+      document.querySelector('#rule-panel').inert = movingFiles;
+      /* save-work */
+    }
+
+    async function loadPdfReader() {
+      const assets = JSON.parse(document.querySelector('#offline-pdf').textContent);
+      const makeModule = encoded => URL.createObjectURL(new Blob([Uint8Array.fromBase64(encoded)], { type: 'text/javascript' }));
+      const moduleUrl = makeModule(assets.module);
+      try {
+        const pdf = await import(moduleUrl);
+        pdf.GlobalWorkerOptions.workerSrc = makeModule(assets.worker);
+        return { pdf, resources: assets.resources };
+      } finally {
+        URL.revokeObjectURL(moduleUrl);
+      }
+    }
+
+    async function readPdf(data) {
+      pdfReader ??= loadPdfReader();
+      const { pdf, resources } = await pdfReader;
+      class OfflinePdfResources {
+        async fetch({ kind, filename }) {
+          const resource = resources[kind]?.[filename];
+          if (typeof resource !== 'string') throw new Error('Missing bundled PDF resource');
+          return Uint8Array.fromBase64(resource);
+        }
+      }
+
+      const task = pdf.getDocument({
+        data,
+        BinaryDataFactory: OfflinePdfResources,
+        cMapPacked: true,
+        disableFontFace: true,
+        isEvalSupported: false,
+        useWasm: false,
+        useWorkerFetch: false,
+        verbosity: pdf.VerbosityLevel.ERRORS
+      });
+      try {
+        const document = await task.promise;
+        const pages = [];
+        for (let number = 1; number <= document.numPages; number += 1) {
+          const page = await document.getPage(number);
+          const { items } = await page.getTextContent();
+          pages.push(items.flatMap(item => typeof item.str === 'string' ? [item.str, item.hasEOL ? '\n' : ''] : []).join(''));
+          page.cleanup();
+        }
+        return pages.join('\n');
+      } finally {
+        await task.destroy();
+      }
+    }
+
+    function decodeText(bytes) {
+      if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder('utf-16le').decode(bytes);
+      if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder('utf-16be').decode(bytes);
+      try {
+        return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+      } catch {
+        return new TextDecoder('big5', { fatal: true }).decode(bytes);
+      }
+    }
+
+    async function readContent(file, entry, extension) {
+      try {
+        if(Object.hasOwn(mediaTypes,extension)){
+          entry.method=await mediaInfo(file,extension);entry.status='ready';entry.media=true;return;
+        }
+        if(newText.has(extension)&&file.size>10485760)throw Error('超過 10 MiB');
+        if(extraFormats.has(extension)){
+          if(file.size>10485760)throw Error('超過 10 MiB');
+          entry.ocr=imageFormats.has(extension);
+          const result=entry.ocr?await recognizeFile(file):await readOffice(await file.arrayBuffer(),extension);
+          entry.method=result.method;entry.rawText=result.text;
+          entry.content=normalizeContent(result.text);
+          entry.status=entry.content?'ready':'empty';
+          if(entry.content)entry.preview=result.preview||result.text;
+          return;
+        }
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        const text = extension === 'pdf' ? await readPdf(bytes) : decodeText(bytes);
+        if(newText.has(extension)){
+          if(text.includes('\0'))throw Error('讀取失敗');
+          entry.method=extension.toUpperCase()+' · 純文字';
+          entry.preview=text;entry.rawText=text;
+        }
+        entry.preview=text;
+        entry.content = normalizeContent(text);
+        entry.status = entry.content ? 'ready' : 'empty';
+      } catch (error) {
+        if(Object.hasOwn(mediaTypes,extension))entry.method='無法取得影音長度或瀏覽器不支援此編碼';
+        if(extraFormats.has(extension)||newText.has(extension))entry.method=['超過 10 MiB','超過安全讀取上限','文件解析逾時','圖片超過 2,400 萬畫素','OCR 逾時'].includes(error.message)?error.message:'請確認格式、密碼或檔案完整性';
+        entry.status = error?.name === 'PasswordException' ? 'locked' : 'error';
+      }
+    }
+
+    function addFiles(files, handles = new Map()) {
+      if (movingFiles || pickingFolder /* secure-busy */) return;
+      clearView();
+      directoryStatus.textContent='';
+      const batch = [];
+      for (const file of files) {
+        const { extension } = fileNameParts(displayName(file.name));
+        const supported = Object.hasOwn(mediaTypes,extension) || extraFormats.has(extension) || extension === 'pdf' || textExtensions.has(extension);
+        const entry = {
+          source:file, name: file.name, content: '', status: supported ? 'reading' : 'unsupported',
+          handle: handles.get(file.name), size: file.size, lastModified: file.lastModified
+        };
+        importedFiles.push(entry);
+        batch.push({file,entry,extension,supported});
+      }
+      enqueueReads(batch);
+    }
+
+    async function selectFolder() {
+      /* secure-folder */
+      pickingFolder = true;
+      renderResults();
+      try {
+        const folder = await window.showDirectoryPicker({ mode: 'read' });
+        const files = [];
+        const handles = new Map();
+        for await (const entry of folder.values()) {
+          if (entry.kind !== 'file') continue;
+          const file = await entry.getFile();
+          files.push(file);
+          handles.set(file.name, entry);
+        }
+        sourceFolder = folder;
+        createdFolders.clear();
+        localMeter.reset();el('ring').style.setProperty('--pct','0%');el('ring').textContent='0%';el('idle').hidden=false;
+        /* reset-jobs */
+        batchMsg.textContent='';
+        importedFiles.length = 0;
+        pickingFolder = false;
+        addFiles(files, handles);
+        directoryStatus.textContent = files.length ? ''
+          : '資料夾「' + folder.name + '」的最上層沒有檔案。';
+      } catch (error) {
+        if (error?.name !== 'AbortError') directoryStatus.textContent = '無法存取這個資料夾。請確認讀取權限，或選擇另一個資料夾。';
+      } finally {
+        pickingFolder = false;
+        renderResults();
+      }
+    }
+
+    function isMovable({file,category,ruleSource}) {
+      if(file.choice==='manual'&&(!file.manualCategory||!validFolderName(file.manualCategory)))return false;
+      if(!file.handle||!file.choice||protectedFile(file)||file.status!=='ready'||!canChoose(file))return false;
+      const now=resultFor(file);
+      return eligible(now,file.choice)&&now.category===category&&now.ruleSource===ruleSource;
+    }
+    function moveStatus({file,category,risks=[]}) {
+      if(file.moveResult&&!file.moveResult.restored)return file.moveResult.message;
+      if(protectedFile(file))return '安全處理 · 保留原檔';
+      if(risks.length)return '需複核，留在原處';
+
+      if(file.choice)return choiceName[file.choice]+' · '+category+(file.handle?' · 待確認搬移':' · 僅預覽');
+      if(file.status==='reading')return '等待讀取';
+      return '尚未選擇，留在原處';
+    }
+
+    function destinationStatus(record) {
+      const { file, category } = record;
+      if (file.moveResult?.moved) return file.moveResult.message;
+      if (!isMovable(record)) return moveStatus(record);
+      const destination = sourceFolder.name + '/' + category + '/' + file.name;
+      return choiceName[file.choice]+' · '+destination;
+    }
+
+    function validFolderName(name) {
+      return name.length <= 120 && !/[<>:"/\\|?*\u0000-\u001f]|[. ]$/u.test(name) &&
+        !/^(?:CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])(?:\.|$)/iu.test(name);
+    }
+
+    function sameRevision(file, entry) {
+      return file.size === entry.size && file.lastModified === entry.lastModified;
+    }
+
+    async function sameBytes(left, right) {
+      if (left.size !== right.size) return false;
+      const chunkSize = 1024 * 1024;
+      for (let offset = 0; offset < left.size; offset += chunkSize) {
+        const [a, b] = await Promise.all([left, right].map(file => file.slice(offset, offset + chunkSize).arrayBuffer()));
+        const bytes = new Uint8Array(a);
+        const comparison = new Uint8Array(b);
+        if (!bytes.every((byte, index) => byte === comparison[index])) return false;
+      }
+      return true;
+    }
+
+    // Keep bounded-size verification data instead of holding entire movies in memory.
+    async function fingerprint(blob){
+      const parts=[];
+      for(let pos=0;pos<blob.size;pos+=4194304){
+        const data=await blob.slice(pos,pos+4194304).arrayBuffer();
+        parts.push(new Uint8Array(await crypto.subtle.digest('SHA-256',data)).join('.'));
+      }
+      return blob.size+':'+parts.join('/');
+    }
+    async function moveOneFile(record) {
+      const { file, category, extension, reason, ruleSource } = record;
+      if (!isMovable(record)) return { message:'已略過' };
+      const original = await file.handle.getFile();
+      if (!sameRevision(original, file)) return { message: '檔案已變更，請重新選取資料夾' };
+      if (!validFolderName(category)) return { message: '分類名稱無法作為資料夾名稱' };
+      if(file.aiDigest){
+        const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',await original.arrayBuffer()));
+        if(digest.join(',')!==file.aiDigest)return {message:'內容與 AI 分析時不同，請重新選取資料夾'};
+      }
+      const snapshot = original;
+      const signature=await fingerprint(snapshot);
+      if (!await sameBytes(snapshot, file.source)) return {message:'檔案已變更，請重新選取資料夾'};
+      let categoryFolder;
+      try{categoryFolder=await sourceFolder.getDirectoryHandle(category)}
+      catch(e){
+        if(e.name==='TypeMismatchError')return {message:'分類名稱與現有檔案相同，留在原處'};
+        if(e.name!=='NotFoundError')throw e;
+        categoryFolder=await sourceFolder.getDirectoryHandle(category,{create:true});
+        createdFolders.set(categoryFolder.name,categoryFolder);
+      }
+      // Check both file and directory names before creating a destination.
+      for (const lookup of ['getFileHandle', 'getDirectoryHandle']) {
+        try {
+          await categoryFolder[lookup](file.name);
+          return { message: '目的地已有同名項目，留在原處' };
+        } catch (error) {
+          if (error?.name !== 'NotFoundError' && error?.name !== 'TypeMismatchError') throw error;
+        }
+      }
+      const destination = await categoryFolder.getFileHandle(file.name, { create: true });
+      try {
+        const writable = await destination.createWritable({ mode: 'exclusive' });
+        await snapshot.stream().pipeTo(writable);
+        if (!await sameBytes(snapshot, await destination.getFile())) throw Error('Copy mismatch');
+      } catch {
+        return { message:'寫入或驗證失敗，保留來源，請檢查目的地' };
+      }
+
+      const classification = { category, extension, reason, ruleSource };
+      const location = sourceFolder.name + '/' + category;
+      try {
+        const latestHandle = await sourceFolder.getFileHandle(file.name);
+        if (!await file.handle.isSameEntry(latestHandle) || !sameRevision(await latestHandle.getFile(), original)) {
+          return { classification, message: '已複製，來源有變更：' + location };
+        }
+        if (!isMovable(record) || await fingerprint(await latestHandle.getFile())!==signature ||
+            !await sameBytes(snapshot, await (await categoryFolder.getFileHandle(file.name)).getFile()))
+          return {classification, message:'內容已改變，保留來源及副本'};
+        await sourceFolder.removeEntry(file.name);
+        return { classification, moved: true, message: '已移動：' + location + '/' + file.name, undo: { categoryFolder, signature } };
+      } catch {
+        return { classification, message: '已複製，原檔未移除：' + location };
+      }
+    }
+
+    function moveTargets(){
+      if(records.some(({file:f})=>f.undoChecked||f.aiChecked))return [];
+      const selected=chosen().length;
+      return records.filter(r=>(!selected||r.file.checked)&&isMovable(r));
+    }
+    let plannedMoves=[];
+    async function moveClassifiedFiles(plan=moveTargets()) {
+      if (!sourceFolder || remainingFiles || movingFiles || pickingFolder /* secure-busy */) return;
+
+      batchMsg.textContent='';
+      const toMove=moveTargets();
+      if(toMove.length!==plan.length||toMove.some((r,i)=>r.file!==plan[i].file||r.category!==plan[i].category)){
+        batchMsg.textContent='清單已變更，請重新確認。';return;
+      }
+      if (!toMove.length) return;
+      movingFiles = true;
+      renderResults();
+      directoryStatus.textContent = '正在本機移動 ' + toMove.length + ' 個檔案。';
+
+      try {
+        if (await sourceFolder.requestPermission({mode:'readwrite'}) !== 'granted') {
+          directoryStatus.textContent = '未取得寫入權限，已保留預覽及原始檔案。';
+          return;
+        }
+
+        for (const record of toMove) {
+          try {
+            record.file.moveResult = await moveOneFile(record);
+            record.file.checked=false;
+          } catch {
+            record.file.moveResult = { message: '搬移失敗，原檔保留' };
+          }
+        }
+        const moved = toMove.filter(({ file }) => file.moveResult.moved).length;
+        directoryStatus.textContent = '完成 ' + moved + ' / ' + toMove.length + ' 個搬移。目的地：' + sourceFolder.name + '。可在本頁按「復原已搬移」；重新載入後不保留復原紀錄。'
+      } catch {
+        directoryStatus.textContent = '無法建立分類資料夾，請確認來源資料夾的寫入權限。';
+      } finally {
+        movingFiles = false;
+        renderResults();
+      }
+    }
+
+    async function undoMovedFiles(targets=undoTargets()) {
+      if (remainingFiles || movingFiles || pickingFolder /* secure-busy */) return;
+      batchMsg.textContent='';
+      const toUndo = targets;
+      if (!toUndo.length) return;
+      movingFiles = true;
+      renderResults();
+      directoryStatus.textContent = '正在復原 ' + toUndo.length + ' 個檔案。';
+      try {
+        if (await sourceFolder.requestPermission({mode:'readwrite'}) !== 'granted') throw Error();
+      } catch {
+        movingFiles = false;
+        directoryStatus.textContent = '無寫入權限，未復原。';
+        renderResults();
+        return;
+      }
+      let restoredCount = 0, removed=0, retained=0, copies=0;
+      const touched=new Set();
+      for (const record of toUndo) {
+        const { file } = record;
+        const previous = file.moveResult;
+        let restoredHandle;
+
+        try {
+          const categoryFolder = previous.undo.categoryFolder;
+          const destinationHandle = await categoryFolder.getFileHandle(file.name);
+          const destinationFile = await destinationHandle.getFile();
+          if (await fingerprint(destinationFile)!==previous.undo.signature) {
+            file.moveResult = {...previous,message:'分類副本已修改，停止復原並保留副本'};
+            continue;
+          }
+          let conflict = false;
+          for (const lookup of ['getFileHandle', 'getDirectoryHandle']) {
+            try {
+              await sourceFolder[lookup](file.name);
+              conflict = true;
+              break;
+            } catch (error) {
+              if (error?.name !== 'NotFoundError' && error?.name !== 'TypeMismatchError') throw error;
+            }
+          }
+          if (conflict) {
+            file.moveResult = { ...previous, message: '來源資料夾已有同名項目，未復原' };
+            continue;
+          }
+          restoredHandle = await sourceFolder.getFileHandle(file.name, { create: true });
+          const writable = await restoredHandle.createWritable({ mode: 'exclusive' });
+
+          await destinationFile.stream().pipeTo(writable);
+          const restoredFile = await restoredHandle.getFile();
+          if (await fingerprint(restoredFile)!==previous.undo.signature) throw new Error('Restore mismatch');
+          let removedCopy = false;
+          if (await destinationHandle.isSameEntry(await categoryFolder.getFileHandle(file.name)) &&
+              await fingerprint(await destinationHandle.getFile())===previous.undo.signature &&
+              await fingerprint(await (await sourceFolder.getFileHandle(file.name)).getFile())===previous.undo.signature) {
+            try {
+              await categoryFolder.removeEntry(file.name);
+              removedCopy = true;
+            } catch {}
+          }
+          if(removedCopy)touched.add(categoryFolder.name);
+          else copies++;
+          file.undoChecked=false;
+          file.choice=null;file.manualCategory=null;
+          file.handle = restoredHandle;
+          file.source = restoredFile;
+          file.lastModified = restoredFile.lastModified;
+          file.moveResult = {
+            restored: true,
+            message: removedCopy ? '已復原：原檔已放回來源資料夾' : '已復原原檔，分類副本仍保留'
+          };
+          restoredCount += 1;
+        } catch {
+          file.moveResult = { ...previous, message: '復原失敗，請到預計目的地確認檔案' };
+        }
+      }
+      for(const category of touched){
+        const owned=createdFolders.get(category);
+        try{
+          if(owned&&await owned.isSameEntry(await sourceFolder.getDirectoryHandle(category))&&
+              (await owned.values().next()).done){
+            await sourceFolder.removeEntry(category,{recursive:false});
+            createdFolders.delete(category);removed++;continue;
+          }
+        }catch{/* A changed, nonempty or inaccessible directory must be preserved. */}
+        retained++;
+      }
+      movingFiles = false;
+      renderResults();
+      directoryStatus.textContent='已復原 '+restoredCount+' 份，未復原 '+(toUndo.length-restoredCount)+' 份。移除 '+removed+' 個空資料夾，保留 '+retained+' 個資料夾。'+(copies?'另有 '+copies+' 份分類副本保留。':'')+(restoredCount!==toUndo.length?'請查看處理狀態欄的原因。':'');
+    }
+
+    function resetEditor() {
+      editingIndex = null;
+      ruleForm.reset();
+      legacyNotice.hidden=true;
+      saveRule.textContent = '新增規則';
+      cancelEdit.hidden = true;
+      ruleError.hidden = true;
+    }
+
+    function renderRules() {
+      ruleList.replaceChildren();
+      ruleList.hidden = customRules.length === 0;
+      if(customRules.length<=3)showingAllRules=false;
+      toggleRules.hidden = customRules.length <= 3;
+      toggleRules.textContent = showingAllRules ? '▴ 收合規則' : '▾ 展開其餘 ' + (customRules.length - 3) + ' 條規則';
+      toggleRules.setAttribute('aria-expanded', String(showingAllRules));
+      customRules.forEach(({ nameTerms, extensions, category, contentTerms = [] }, index) => {
+        const item = document.createElement('li');
+        const entry = document.createElement('div');
+        entry.className = 'rule-entry';
+        const description = document.createElement('div');
+        description.className = 'rule-description';
+        const name = document.createElement('strong');
+        name.textContent = category;
+        const details = document.createElement('span');
+        details.className = 'muted';
+        details.textContent = describeRule(nameTerms, extensions, contentTerms,customRules[index].minimum);
+        description.append(name, details);
+        const actions = document.createElement('div');
+        actions.className = 'rule-actions';
+        for (const [action, label, disabled] of [
+          ['up', '上移', index === 0],
+          ['down', '下移', index === customRules.length - 1],
+          ['edit', '編輯', false],
+          ['delete', '刪除', false]
+        ]) {
+          const button = document.createElement('button');
+          button.className = 'secondary';
+          button.type = 'button';
+          button.textContent = label;
+          button.disabled = disabled;
+          button.dataset.action = action;
+          button.dataset.index = index;
+          button.setAttribute('aria-label', label + '第 ' + (index + 1) + ' 條規則 ' + category);
+          actions.append(button);
+        }
+        entry.append(description, actions);
+        item.hidden = !showingAllRules && index >= 3;
+        item.append(entry);
+        ruleList.append(item);
+      });
+      renderTemplatePreview();
+      renderShortRules();
+    }
+
+    toggleRules.addEventListener('click', () => {
+      showingAllRules = !showingAllRules;
+      renderRules();
+      toggleRules.focus();
+    });
+
+    __ENTERPRISE__
+    function applyRules() {
+      const previous=new Map(records.map(r=>[r.file,r.base]));
+      for(const f of importedFiles){
+        if(!canChoose(f))continue;
+        const old=previous.get(f),now=classify(f);
+        if(old&&old.category===now.category&&!!old.conflict===!!now.conflict)continue;
+        f.choice=null;f.manualCategory=null;f.acknowledged=false;f.reviewedHigh=false;
+      }
+      batchMsg.textContent='規則已更新，請重新確認分類。';
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(customRules));
+        storageStatus.hidden = true;
+      } catch {
+        showStorageError();
+      }
+      renderRules();
+      renderResults();
+      notice.textContent = records.length ? '已套用規則並重新分類 ' + records.length + ' 個檔案。' : '已套用規則。';
+    }
+
+    ruleForm.addEventListener('submit', event => {
+      event.preventDefault();
+      const rule=draft();if(!rule)return;
+      if (editingIndex === null) customRules.push(rule);
+      else customRules[editingIndex] = rule;
+      resetEditor();
+      applyRules();
+      ruleKeyword.focus();
+    });
+
+    cancelEdit.addEventListener('click', () => {
+      const button = ruleList.querySelector('[data-action="edit"][data-index="' + editingIndex + '"]');
+      resetEditor();
+      button?.focus();
+    });
+
+    ruleList.addEventListener('click', event => {
+      const button = event.target.closest('button');
+      if (!button) return;
+      const index = Number(button.dataset.index);
+      const { action } = button.dataset;
+      if (action === 'edit') {
+        const { nameTerms, extensions, category, contentTerms = [] } = customRules[index];
+        editingIndex = index;
+        ruleKeyword.value = nameTerms.join('，');
+        legacyNotice.hidden=!extensions.length;
+        legacyNotice.textContent='沿用舊規則格式限制：'+extensions.join('、')+'。如需取消，請刪除這條規則後重建。';
+        ruleCategory.value = category;
+        ruleContent.value = contentTerms.join('，');el('min-terms').value=customRules[index].minimum||'all';
+        saveRule.textContent = '儲存修改';
+        cancelEdit.hidden = false;
+        ruleError.hidden = true;
+        ruleKeyword.focus();
+        return;
+      }
+      if (action === 'delete') {
+        customRules.splice(index, 1);
+        if (editingIndex === index) resetEditor();
+        else if (editingIndex !== null && editingIndex > index) editingIndex -= 1;
+        applyRules();
+        const nextIndex = Math.min(index, customRules.length - 1, showingAllRules?Infinity:2);
+        (ruleList.querySelector('[data-action="delete"][data-index="' + nextIndex + '"]') ?? ruleKeyword).focus();
+        return;
+      }
+
+      const destination = action === 'up' ? index - 1 : index + 1;
+      [customRules[index], customRules[destination]] = [customRules[destination], customRules[index]];
+      if(destination>=3)showingAllRules=true;
+      if (editingIndex === index) editingIndex = destination;
+      else if (editingIndex === destination) editingIndex = index;
+      applyRules();
+      const moved = ruleList.querySelector('[data-action="' + action + '"][data-index="' + destination + '"]');
+      const edit = ruleList.querySelector('[data-action="edit"][data-index="' + destination + '"]');
+      (moved.disabled ? edit : moved).focus();
+    });
+
+    function csvCell(value) {
+      // Treat file names that look like spreadsheet formulas as literal text.
+      const literal = /^[\t\r\n]|^\s*[=+\-@＝＋－＠]/u.test(value) ? "'" + value : value;
+      return '"' + literal.replaceAll('"', '""') + '"';
+    }
+
+    function exportCsv() {
+      if (!records.length || remainingFiles) return;
+
+      const csvRows = [
+        ['檔名', '副檔名', '分類', '分類依據', '內文讀取', '搬移結果'],
+        ...records.map(record => [record.name, record.extension, record.category, record.reason, readStatus[record.status], moveStatus(record)])
+      ];
+      const csv = '\uFEFF' + csvRows.map(row => row.map(csvCell).join(',')).join('\r\n') + '\r\n';
+      const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = '檔案分類結果.csv';
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      notice.textContent = '已匯出 ' + records.length + ' 個檔案的分類結果。';
+    }
+
+    pickFiles.addEventListener('click', () => input.click());
+    pickFolder.addEventListener('click', selectFolder);
+    moveButton.addEventListener('click', () => {
+      const ready=moveTargets();
+      if(!ready.length)return;
+      plannedMoves=ready.map(({file,category})=>({file,category}));
+      const list=el('move-list');list.replaceChildren();
+      for(const r of ready)add(list,'li',r.file.name+' → '+r.category+'/');
+      el('confirm-title').textContent=chosen().length?'只搬移勾選中已就緒的檔案？':'搬移全部待搬移檔案？';
+      const count=ready.length;
+      const manual=ready.filter(r=>r.file.choice==='manual').length;
+      const formats=ready.filter(r=>r.file.choice==='format').length;
+      confirmText.textContent = '將 ' + count + ' 份已同意的檔案（規則分類 '+(count-formats-manual)+' 份、依副檔名 '+formats+' 份、手動分類 '+manual+' 份）移入「' + sourceFolder.name +
+        '」下依分類建立的資料夾。範圍含其他分頁，以以下清單為準。同名項目會跳過。核對目的地檔案後，網頁才會移除來源位置的原檔。';
+      moveDialog.showModal();
+    });
+    undoButton.addEventListener('click', () => {
+      const selected=records.some(r=>r.file.undoChecked);
+      if(confirm('要復原'+(selected?'所選':'全部')+' '+undoTargets().length+' 份已搬移檔案嗎？只會清除本次建立且已空的分類資料夾。'))void undoMovedFiles();
+    });
+    document.querySelector('#cancel-move').addEventListener('click', () => moveDialog.close());
+    document.querySelector('#start-move').addEventListener('click', () => {
+      moveDialog.close();
+      void moveClassifiedFiles(plannedMoves);
+    });
+    input.addEventListener('change', () => {
+      addFiles(input.files);
+      input.value = '';
+    });
+
+    dropZone.addEventListener('dragenter', event => {
+      if (!event.dataTransfer.types.includes('Files')) return;
+      event.preventDefault();
+      dragDepth += 1;
+      dropZone.setAttribute('data-active', '');
+    });
+    dropZone.addEventListener('dragleave', () => {
+      dragDepth = Math.max(0, dragDepth - 1);
+      if (!dragDepth) dropZone.removeAttribute('data-active');
+    });
+    window.addEventListener('dragover', event => {
+      if (!event.dataTransfer.types.includes('Files')) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = dropZone.contains(event.target) ? 'copy' : 'none';
+    });
+    window.addEventListener('drop', event => {
+      if (!event.dataTransfer.types.includes('Files')) return;
+      event.preventDefault();
+      dragDepth = 0;
+      dropZone.removeAttribute('data-active');
+      if (dropZone.contains(event.target)) addFiles(event.dataTransfer.files);
+    });
+    exportButton.addEventListener('click', exportCsv);
+    renderRules();
+    renderResults();
+    if (typeof window.showDirectoryPicker !== 'function') {
+      directoryStatus.textContent = '請在桌面版 Chrome 或 Edge 直接開啟這個 HTML 檔，以選取資料夾並搬移檔案。';
+    }
+  </script>
+</body>
+</html>

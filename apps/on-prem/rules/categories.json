@@ -1,0 +1,81 @@
+{
+  "_說明": "範例分類規則，請依 WBS 3.1 分類規則設計定案後修改。改了這裡，也要同步更新 code-nodes/01 與 02 裡的 RULES 和 CATEGORY_CODES。",
+  "version": "0.1",
+  "rules": [
+    {
+      "code": "CONTRACT",
+      "name": "合約",
+      "keywords": ["合約", "契約", "保密協議", "contract", "agreement", "nda"],
+      "extensions": [],
+      "sensitivity": "機密",
+      "needEncrypt": true,
+      "priority": 1
+    },
+    {
+      "code": "HR",
+      "name": "人事與個資",
+      "keywords": ["履歷", "人事", "薪資", "身分證", "resume", "cv", "payroll"],
+      "extensions": [],
+      "sensitivity": "機密",
+      "needEncrypt": true,
+      "priority": 2
+    },
+    {
+      "code": "INVOICE",
+      "name": "財務單據",
+      "keywords": ["發票", "收據", "報價", "invoice", "receipt", "quotation"],
+      "extensions": [],
+      "sensitivity": "機密",
+      "needEncrypt": true,
+      "priority": 3
+    },
+    {
+      "code": "MEETING",
+      "name": "會議紀錄",
+      "keywords": ["會議", "紀錄", "meeting", "minutes"],
+      "extensions": [],
+      "sensitivity": "內部",
+      "needEncrypt": false,
+      "priority": 4
+    },
+    {
+      "code": "DESIGN",
+      "name": "設計稿",
+      "keywords": ["設計", "草稿", "design", "mockup"],
+      "extensions": ["psd", "ai", "fig", "sketch"],
+      "sensitivity": "內部",
+      "needEncrypt": false,
+      "priority": 5
+    },
+    {
+      "code": "CODE",
+      "name": "程式碼",
+      "keywords": [],
+      "extensions": ["js", "ts", "py", "java", "html", "css", "sql"],
+      "sensitivity": "內部",
+      "needEncrypt": false,
+      "priority": 6
+    },
+    {
+      "code": "PHOTO",
+      "name": "一般照片",
+      "keywords": [],
+      "extensions": [],
+      "sensitivity": "內部",
+      "needEncrypt": false,
+      "priority": 7,
+      "_備註": "照片只由 AI 判斷，不靠副檔名，避免把身分證照片當成一般照片"
+    }
+  ],
+  "default": {
+    "code": "OTHER",
+    "name": "待人工判斷",
+    "sensitivity": "待判斷",
+    "needEncrypt": true,
+    "_備註": "判斷不出來時預設加密，寧可多加密也不要漏掉"
+  },
+  "aiRoutes": {
+    "image": ["jpg", "jpeg", "png", "webp", "heic", "bmp", "gif"],
+    "content": ["pdf", "docx", "txt", "xlsx", "csv", "md"]
+  }
+}

@@ -1,0 +1,73 @@
+name: routa-v2
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: routa
+      POSTGRES_USER: routa
+      POSTGRES_PASSWORD_FILE: /run/secrets/db
+    secrets: [db]
+    volumes: [pg:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U routa -d routa"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+  init-files:
+    image: alpine:3.23
+    volumes: [files:/files]
+    command: ["sh","-ec","mkdir -p /files/staging /files/work /files/archive /files/logs /files/quarantine && chown 1000:1000 /files /files/*"]
+  n8n:
+    image: routa-class-n8n:2.49.8
+    build: ./apps/on-prem/docker/n8n
+    environment:
+      GENERIC_TIMEZONE: Asia/Taipei
+      TZ: Asia/Taipei
+      NODES_EXCLUDE: '["n8n-nodes-base.localFileTrigger"]'
+      N8N_RESTRICT_FILE_ACCESS_TO: /files
+      NODE_FUNCTION_ALLOW_BUILTIN: crypto
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: 'false'
+      ROUTA_OLLAMA_URL: http://host.docker.internal:11434
+      ROUTA_TEXT_MODEL: qwen3:4b
+      ROUTA_IMAGE_MODEL: qwen3.5:4b
+      ROUTA_DESK_JSON: '1'
+      N8N_PAYLOAD_SIZE_MAX: 16
+      N8N_DIAGNOSTICS_ENABLED: 'false'
+      N8N_VERSION_NOTIFICATIONS_ENABLED: 'false'
+      N8N_PERSONALIZATION_ENABLED: 'false'
+      N8N_TEMPLATES_ENABLED: "false"
+      N8N_COMMUNITY_PACKAGES_ENABLED: "false"
+      NO_PROXY: '*'
+      no_proxy: '*'
+    extra_hosts:
+      - "host.docker.internal:${ROUTA_HOST_GATEWAY:-host-gateway}"
+      - "api.n8n.io:127.0.0.1"
+    volumes:
+      - config:/home/node/.n8n
+      - files:/files
+      - ./apps/on-prem/container-scripts:/opt/routa:ro
+    secrets: [routa_archive_password]
+    tmpfs: ["/bootstrap:uid=1000,gid=1000,mode=0700"]
+    depends_on:
+      postgres: {condition: service_healthy}
+      init-files: {condition: service_completed_successfully}
+  gateway:
+    image: node:24-alpine
+    command: ["node","/app/gateway.mjs"]
+    user: node
+    ports: ["127.0.0.1:8790:8787"]
+    volumes:
+      - ./integration/gateway.mjs:/app/gateway.mjs:ro
+      - ./apps/web/secure/index.html:/app/index.html:ro
+    secrets: [token, test-alice, test-reviewer]
+    depends_on: [n8n]
+volumes:
+  pg:
+  files:
+  config:
+secrets:
+  db: {file: ./.local/db}
+  token: {file: ./.local/token}
+  routa_archive_password: {file: ./.local/archive}
+  test-alice: {file: ./.local/test-alice}
+  test-reviewer: {file: ./.local/test-reviewer}

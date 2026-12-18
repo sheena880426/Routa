@@ -1,0 +1,20 @@
+{
+  "name": "routa-file-sorter",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test scripts/catalog.test.mjs",
+    "start": "node scripts/local.mjs",
+    "demo": "node scripts/local.mjs --demo",
+    "test:secure": "node scripts/secure.test.cjs"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "devDependencies": {
+    "jszip": "3.10.1",
+    "pdfjs-dist": "5.6.205",
+    "playwright": "1.62.1"
+  }
+}

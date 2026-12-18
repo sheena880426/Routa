@@ -1,0 +1,22 @@
+.local/
+.env
+.DS_Store
+Routa-demo-*/
+# Local update backups and runtime material
+*.bak
+.env.*
+!.env.example
+node_modules/
+*.pem
+*.key
+*.7z
+/evidence/
+**/secrets/
+**/files/
+**/.dev.vars*
+**/.wrangler/
+*.log
+*.bundle
+*.zip
+*.sql.gz
+*.dump
